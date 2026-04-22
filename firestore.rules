@@ -1,0 +1,88 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitive Definition
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(resourceData) {
+      return isSignedIn() && resourceData.ownerId == request.auth.uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 2. Validation Blueprints
+    function isValidTask(data) {
+      return data.keys().hasAll(['title', 'resource', 'progress', 'start', 'end', 'ownerId']) &&
+             data.keys().size() <= 10 && // Allow for isShared, description, created_at
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.resource is string && data.resource.size() <= 128 &&
+             data.progress is number && data.progress >= 0 && data.progress <= 100 &&
+             data.start is string && // Simplified for Firestore rules, usually timestamp is better but schema says string format date-time
+             data.end is string &&
+             data.ownerId == request.auth.uid;
+    }
+
+    function isValidPerson(data) {
+      return data.keys().hasAll(['name', 'position', 'ownerId']) &&
+             data.keys().size() <= 5 &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 128 &&
+             data.position is string && data.position.size() <= 128 &&
+             data.ownerId == request.auth.uid;
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['title', 'ownerId']) &&
+             data.keys().size() <= 3 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 128 &&
+             data.ownerId == request.auth.uid;
+    }
+
+    // Collections
+    match /tasks/{taskId} {
+      allow get: if isOwner(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(taskId) && isValidTask(incoming());
+      allow update: if isSignedIn() && isOwner(existing()) && isValidTask(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'resource', 'progress', 'start', 'end', 'description', 'isShared'])
+      );
+      allow delete: if isOwner(existing());
+    }
+
+    match /people/{personId} {
+      allow get: if isOwner(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(personId) && isValidPerson(incoming());
+      allow update: if isSignedIn() && isOwner(existing()) && isValidPerson(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'position'])
+      );
+      allow delete: if isOwner(existing());
+    }
+
+    match /predefined_activities/{activityId} {
+      allow get: if isOwner(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(activityId) && isValidActivity(incoming());
+      allow update: if isSignedIn() && isOwner(existing()) && isValidActivity(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['title'])
+      );
+      allow delete: if isOwner(existing());
+    }
+  }
+}

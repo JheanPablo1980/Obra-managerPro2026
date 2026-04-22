@@ -1,0 +1,59 @@
+{
+  "entities": {
+    "Task": {
+      "title": "Task",
+      "description": "A construction task or event",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "resource": { "type": "string", "description": "The person responsible for the task" },
+        "progress": { "type": "number", "description": "Progress percentage (0-100)" },
+        "start": { "type": "string", "format": "date-time" },
+        "end": { "type": "string", "format": "date-time" },
+        "description": { "type": "string" },
+        "isShared": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "ownerId": { "type": "string", "description": "UID of the user who created the task" }
+      },
+      "required": ["title", "resource", "progress", "start", "end", "ownerId"]
+    },
+    "Person": {
+      "title": "Person",
+      "description": "A person involved in the construction project",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "position": { "type": "string" },
+        "ownerId": { "type": "string", "description": "UID of the user who added this person" }
+      },
+      "required": ["name", "position", "ownerId"]
+    },
+    "PredefinedActivity": {
+      "title": "Predefined Activity",
+      "description": "A template for a common task title",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "ownerId": { "type": "string", "description": "UID of the user who defined this activity" }
+      },
+      "required": ["title", "ownerId"]
+    }
+  },
+  "firestore": {
+    "tasks": {
+      "schema": "Task",
+      "description": "Collection of construction tasks"
+    },
+    "people": {
+      "schema": "Person",
+      "description": "Collection of people/resources"
+    },
+    "predefined_activities": {
+      "schema": "PredefinedActivity",
+      "description": "Collection of task templates"
+    }
+  }
+}
